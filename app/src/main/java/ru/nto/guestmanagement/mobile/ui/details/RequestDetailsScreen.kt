@@ -46,6 +46,7 @@ import ru.nto.guestmanagement.mobile.data.RequestDetails
 import ru.nto.guestmanagement.mobile.data.RequestStatus
 import ru.nto.guestmanagement.mobile.data.RequestsApi
 import ru.nto.guestmanagement.mobile.di.AppContainer
+import ru.nto.guestmanagement.mobile.ui.TestIds
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -65,6 +66,7 @@ fun RequestDetailsScreen(
     var details by remember { mutableStateOf<RequestDetails?>(null) }
     var isLoading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf<String?>(null) }
+    var offlineError by remember { mutableStateOf<String?>(null) }
     var cancelError by remember { mutableStateOf<String?>(null) }
 
     var showCancelDialog by remember { mutableStateOf(false) }
@@ -85,11 +87,15 @@ fun RequestDetailsScreen(
                 is ApiResult.Success -> {
                     details = result.value
                     loadError = null
+                    offlineError = null
                 }
-                is ApiResult.Unauthorized -> onSessionExpired()
-                ApiResult.Network -> if (details == null) loadError = "Нет связи"
-                ApiResult.NotFound -> loadError = "Заявка не найдена"
-                else -> loadError = "Не удалось загрузить заявку"
+                is ApiResult.Unauthorized -> {
+                    container.session.clear()
+                    onSessionExpired()
+                }
+                ApiResult.Network -> if (details == null) loadError = "Нет связи" else offlineError = "Нет связи"
+                ApiResult.NotFound -> if (details == null) loadError = "Заявка не найдена" else offlineError = "Заявка не найдена"
+                else -> if (details == null) loadError = "Не удалось загрузить заявку" else offlineError = "Нет связи"
             }
             isLoading = false
         }
@@ -111,13 +117,18 @@ fun RequestDetailsScreen(
             when (val result = requestsApi.cancel(code, requestId)) {
                 is ApiResult.Success -> {
                     details = result.value
+                    cancelError = null
                 }
-
                 is ApiResult.Unauthorized -> {
+                    container.session.clear()
                     onSessionExpired()
                 }
-
-                else -> Unit
+                is ApiResult.Conflict -> {
+                    cancelError = "Заявка уже рассмотрена"
+                    loadDetails()
+                }
+                ApiResult.Network -> cancelError = "Нет связи"
+                else -> cancelError = "Не удалось отменить заявку"
             }
             isCancelling = false
         }
@@ -126,14 +137,14 @@ fun RequestDetailsScreen(
     Scaffold(
         topBar = {
             TopAppBar(title = { Text("Заявка #$requestId") }, navigationIcon = {
-                IconButton(onClick = onBack) {
+                IconButton(onClick = onBack, modifier = Modifier.testTag(TestIds.DETAILS_BACK)) {
                     Text(
                         text = "←",
                         modifier = Modifier.semantics { contentDescription = "Назад" }
                     )
                 }
             }, actions = {
-                IconButton(onClick = { loadDetails() }) {
+                IconButton(onClick = { loadDetails() }, modifier = Modifier.testTag(TestIds.DETAILS_REFRESH)) {
                     Text(
                         text = "↻",
                         modifier = Modifier.semantics { contentDescription = "Обновить" }
@@ -174,20 +185,20 @@ fun RequestDetailsScreen(
                                 .padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            DetailRow(label = "ID", value = item.id.toString())
-                            DetailRow(label = "Статус", value = item.status.name, isBold = true)
-                            DetailRow(label = "ФИО", value = item.fullName)
-                            DetailRow(label = "Телефон", value = item.phone)
+                            DetailRow(label = "ID", value = item.id.toString(), tag = TestIds.DETAILS_ID)
+                            DetailRow(label = "Статус", value = item.status.name, isBold = true, tag = TestIds.DETAILS_STATUS)
+                            DetailRow(label = "ФИО", value = item.fullName, tag = TestIds.DETAILS_NAME)
+                            DetailRow(label = "Телефон", value = item.phone, tag = TestIds.DETAILS_PHONE)
 
                             if (!item.organization.isNullOrBlank()) {
-                                DetailRow(label = "Организация", value = item.organization)
+                                DetailRow(label = "Организация", value = item.organization, tag = TestIds.DETAILS_ORGANIZATION)
                             }
 
-                            DetailRow(label = "Цель визита", value = item.purpose)
-                            DetailRow(label = "Начало", value = formatDateTime(item.validFrom))
-                            DetailRow(label = "Окончание", value = formatDateTime(item.validTo))
-                            DetailRow(label = "Создана", value = formatDateTime(item.createdAt))
-                            DetailRow(label = "Изменена", value = formatDateTime(item.updatedAt))
+                            DetailRow(label = "Цель визита", value = item.purpose, tag = TestIds.DETAILS_PURPOSE)
+                            DetailRow(label = "Начало", value = formatDateTime(item.validFrom), tag = TestIds.DETAILS_VALID_FROM)
+                            DetailRow(label = "Окончание", value = formatDateTime(item.validTo), tag = TestIds.DETAILS_VALID_TO)
+                            DetailRow(label = "Создана", value = formatDateTime(item.createdAt), tag = TestIds.DETAILS_CREATED_AT)
+                            DetailRow(label = "Изменена", value = formatDateTime(item.updatedAt), tag = TestIds.DETAILS_UPDATED_AT)
                         }
                     }
 
@@ -268,18 +279,15 @@ fun RequestDetailsScreen(
 
 @Composable
 private fun DetailRow(
-    label: String, value: String, isBold: Boolean = false
+    label: String, value: String, isBold: Boolean = false, tag: String? = null
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
             text = value,
+            modifier = if (tag == null) Modifier else Modifier.testTag(tag),
             style = MaterialTheme.typography.bodyLarge,
-            fontWeight = if (isBold) FontWeight.Bold else FontWeight.Normal
+            fontWeight = if (isBold) FontWeight.Bold else FontWeight.Normal,
         )
     }
 }

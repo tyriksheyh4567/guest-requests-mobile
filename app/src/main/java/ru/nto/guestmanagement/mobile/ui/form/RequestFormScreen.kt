@@ -75,10 +75,14 @@ fun RequestFormScreen(
         val parsedEnd = runCatching { LocalTime.parse(endTimeText, timeFormatter) }.getOrNull()
         val now = getCurrentLocalDateTime()
 
-        val fullNameErr = if (fullName.isBlank()) "Обязательное поле" else null
-        val phoneErr = if (phone.isBlank()) "Обязательное поле" else null
-        val orgErr = if (organization.isBlank()) "Обязательное поле" else null
-        val purposeErr = if (purpose.isBlank()) "Обязательное поле" else null
+        val trimmedFullName = fullName.trim()
+        val trimmedPhone = phone.trim()
+        val trimmedOrganization = organization.trim()
+        val trimmedPurpose = purpose.trim()
+        val fullNameErr = if (trimmedFullName.length !in 5..150) "Введите от 5 до 150 символов" else null
+        val phoneErr = if (!Regex("^\\+7\\d{10}$").matches(trimmedPhone)) "Формат: +7 и 10 цифр" else null
+        val orgErr = if (trimmedOrganization.length > 150) "Не более 150 символов" else null
+        val purposeErr = if (trimmedPurpose.length !in 5..200) "Введите от 5 до 200 символов" else null
 
         val dateErr = when {
             dateText.isBlank() -> "Укажите дату (ДД.ММ.ГГГГ)"
@@ -154,6 +158,7 @@ fun RequestFormScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .imePadding()
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -166,7 +171,7 @@ fun RequestFormScreen(
                 onValueChange = { fullName = it },
                 label = { Text("ФИО") },
                 isError = displayedFullNameError != null,
-                supportingText = displayedFullNameError?.let { msg -> { Text(msg) } },
+                supportingText = displayedFullNameError?.let { msg -> { Text(msg, modifier = Modifier.testTag(TestIds.FORM_ERROR_FULL_NAME)) } },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                 modifier = Modifier.fillMaxWidth().testTag(TestIds.FORM_FULL_NAME)
@@ -177,7 +182,7 @@ fun RequestFormScreen(
                 onValueChange = { phone = it },
                 label = { Text("Телефон") },
                 isError = displayedPhoneError != null,
-                supportingText = displayedPhoneError?.let { msg -> { Text(msg) } },
+                supportingText = displayedPhoneError?.let { msg -> { Text(msg, modifier = Modifier.testTag(TestIds.FORM_ERROR_PHONE)) } },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 modifier = Modifier.fillMaxWidth().testTag(TestIds.FORM_PHONE)
@@ -188,7 +193,7 @@ fun RequestFormScreen(
                 onValueChange = { organization = it },
                 label = { Text("Организация") },
                 isError = displayedOrgError != null,
-                supportingText = displayedOrgError?.let { msg -> { Text(msg) } },
+                supportingText = displayedOrgError?.let { msg -> { Text(msg, modifier = Modifier.testTag(TestIds.FORM_ERROR_ORGANIZATION)) } },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth().testTag(TestIds.FORM_ORGANIZATION)
@@ -199,7 +204,7 @@ fun RequestFormScreen(
                 onValueChange = { purpose = it },
                 label = { Text("Цель") },
                 isError = displayedPurposeError != null,
-                supportingText = displayedPurposeError?.let { msg -> { Text(msg) } },
+                supportingText = displayedPurposeError?.let { msg -> { Text(msg, modifier = Modifier.testTag(TestIds.FORM_ERROR_PURPOSE)) } },
                 minLines = 2,
                 maxLines = 4,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -327,7 +332,7 @@ fun RequestFormScreen(
                                         code, CreateRequestBody(
                                             fullName = fullName.trim(),
                                             phone = phone.trim(),
-                                            organization = organization.trim(),
+                                            organization = organization.trim().ifEmpty { null },
                                             purpose = purpose.trim(),
                                             validFrom = validFromStr,
                                             validTo = validToStr

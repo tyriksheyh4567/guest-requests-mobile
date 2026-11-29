@@ -1,7 +1,7 @@
 package ru.nto.guestmanagement.mobile.ui.list
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -143,11 +143,12 @@ fun RequestListScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            Row(
+            FlowRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 FilterChip(
                     selected = selectedFilter == null,
@@ -170,6 +171,26 @@ fun RequestListScreen(
                         ),
                     )
                 }
+            }
+
+            if (initialError != null && requests == null) {
+                Text(
+                    initialError!!,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .testTag(TestIds.REQUESTS_ERROR),
+                )
+            }
+
+            if (refreshError != null && requests != null) {
+                Text(
+                    refreshError!!,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .testTag(TestIds.REQUESTS_OFFLINE),
+                )
             }
 
             if (isRefreshing && requests != null) {
