@@ -61,7 +61,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
     implementation("androidx.datastore:datastore-preferences:1.1.7")
     implementation("io.ktor:ktor-client-cio:3.6.0")
-    implementation("androidx.compose.material:material-icons-core:1.7.8")
 
     testImplementation(bom)
     testImplementation("junit:junit:4.13.2")
